@@ -1,97 +1,67 @@
-import { supabase } from "./supabaseClient";
-
-export interface VisitCounterData {
-  count: number;
-  lastUpdated: string;
-}
-
 /**
- * Increments the visit counter in Supabase and returns the updated count.
- * The counter is stored in the "visit_counter" table, "count_esolar" column.
+ * Contador de visitas de la web (cifra discreta arriba a la izquierda).
+ *
+ * Se guarda en Supabase (proyecto «multiple contador de visitas», tabla visit_counter,
+ * columna count_esolar), la misma que lee el panel «Web Visitas».
+ * Suma 1 cada vez que se entra en la página; al recargarla (F5) solo se lee.
+ * Va con su propia dirección y clave pública para no depender de las variables de entorno.
  */
-export async function incrementVisitCounter(): Promise<VisitCounterData | null> {
-  if (!supabase) return null;
+const CONTADOR = {
+  url: "https://aeqdrkhvgfxavawvqjqj.supabase.co/rest/v1/visit_counter",
+  clave:
+    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFlcWRya2h2Z2Z4YXZhd3ZxanFqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjM2ODcwMzIsImV4cCI6MjA3OTI2MzAzMn0.-Vp3zM-YIQ62VTaLY2XwgQzdCQ_Verv5fWGrtzH2zJA",
+  columna: "count_esolar",
+};
+
+/** true si la página se ha cargado pulsando «recargar» (F5), y no al entrar en ella. */
+function esRecarga(): boolean {
   try {
-    // 1. Get the current count (with better error handling)
-    const { data, error: fetchError } = await supabase
-      .from("visit_counter")
-      .select("count_esolar, id")
-      .limit(1);
-
-    if (fetchError) {
-      console.error("Error fetching visit counter:", fetchError);
-      return null;
-    }
-
-    if (!data || data.length === 0) {
-      console.error("No visit counter record found. Creating one...");
-      // Create the first record if it doesn't exist
-      const { data: createData, error: createError } = await supabase
-        .from("visit_counter")
-        .insert({ count_esolar: 1, updated_at: new Date().toISOString() })
-        .select("count_esolar")
-        .single();
-
-      if (createError) {
-        console.error("Error creating visit counter:", createError);
-        return null;
-      }
-
-      return {
-        count: createData?.count_esolar || 1,
-        lastUpdated: new Date().toISOString(),
-      };
-    }
-
-    const currentRecord = data[0];
-    const currentCount = currentRecord.count_esolar || 0;
-    const newCount = currentCount + 1;
-    const recordId = currentRecord.id;
-
-    // 2. Update the counter
-    const { error: updateError } = await supabase
-      .from("visit_counter")
-      .update({
-        count_esolar: newCount,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", recordId);
-
-    if (updateError) {
-      console.error("Error updating visit counter:", updateError);
-      return null;
-    }
-
-    console.log(`Visit counter updated from ${currentCount} to ${newCount}`);
-    return {
-      count: newCount,
-      lastUpdated: new Date().toISOString(),
-    };
-  } catch (error) {
-    console.error("Unexpected error in incrementVisitCounter:", error);
-    return null;
+    const nav = performance.getEntriesByType("navigation")[0] as
+      | PerformanceNavigationTiming
+      | undefined;
+    return nav ? nav.type === "reload" : false;
+  } catch {
+    return false;
   }
 }
 
-/**
- * Gets the current visit counter value from Supabase.
- */
-export async function getVisitCounter(): Promise<number> {
-  if (!supabase) return 0;
-  try {
-    const { data, error } = await supabase
-      .from("visit_counter")
-      .select("count_esolar")
-      .single();
+async function contarVisita(): Promise<number | null> {
+  const cab = {
+    apikey: CONTADOR.clave,
+    Authorization: "Bearer " + CONTADOR.clave,
+  };
+  const r = await fetch(
+    `${CONTADOR.url}?select=id,${CONTADOR.columna}&limit=1`,
+    { headers: cab, cache: "no-store" }
+  );
+  if (!r.ok) return null;
+  const fila = (await r.json())[0] as Record<string, number> | undefined;
+  if (!fila) return null;
+  const n = Number(fila[CONTADOR.columna]) || 0;
+  if (esRecarga()) return n;
 
-    if (error) {
-      console.error("Error fetching visit counter:", error);
-      return 0;
-    }
+  const r2 = await fetch(`${CONTADOR.url}?id=eq.${fila.id}`, {
+    method: "PATCH",
+    headers: {
+      ...cab,
+      "Content-Type": "application/json",
+      Prefer: "return=representation",
+    },
+    body: JSON.stringify({
+      [CONTADOR.columna]: n + 1,
+      updated_at: new Date().toISOString(),
+    }),
+  });
+  if (!r2.ok) return n;
+  const hecho = (await r2.json())[0] as Record<string, number> | undefined;
+  return hecho ? Number(hecho[CONTADOR.columna]) || n + 1 : n + 1;
+}
 
-    return data?.count_esolar || 0;
-  } catch (error) {
-    console.error("Unexpected error in getVisitCounter:", error);
-    return 0;
-  }
+// Una sola vez por carga de página (React puede montar el componente dos veces)
+let yaContado: Promise<number | null> | null = null;
+
+/** Cuenta la visita (si no es una recarga) y devuelve el total, o null si no hay conexión. */
+export function contarVisitaUnaVez(): Promise<number | null> {
+  if (!yaContado) yaContado = contarVisita().catch(() => null);
+  return yaContado;
 }

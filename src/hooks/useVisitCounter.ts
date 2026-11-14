@@ -1,27 +1,17 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { incrementVisitCounter } from "@/services/visitCounterService";
+import { contarVisitaUnaVez } from "@/services/visitCounterService";
 
-/**
- * Hook to manage the visit counter.
- * Increments the counter on component mount and returns the current count.
- */
+/** Cuenta la visita al cargar la página y devuelve el total (null mientras carga o sin conexión). */
 export function useVisitCounter() {
   const [visitCount, setVisitCount] = useState<number | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    const updateCounter = async () => {
-      const result = await incrementVisitCounter();
-      if (result) {
-        setVisitCount(result.count);
-      }
-      setIsLoading(false);
-    };
-
-    updateCounter();
+    contarVisitaUnaVez().then((n) => {
+      if (n !== null) setVisitCount(n);
+    });
   }, []);
 
-  return { visitCount, isLoading };
+  return { visitCount };
 }
