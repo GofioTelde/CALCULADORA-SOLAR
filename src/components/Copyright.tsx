@@ -2,7 +2,10 @@
 
 import { useSyncExternalStore } from "react";
 
-// Primer año fijo; el segundo, el año en curso: «© JR 2026» y, desde 2027, «© JR 2026-2027».
+import pkg from "../../package.json";
+
+// Pie con el mismo formato que las demás webs de JR: «© 2026 JR · JR's SolarCalc v1.0.2».
+// Primer año fijo; el segundo, el año en curso (desde 2027, «© 2026-2027 JR · …»).
 const AÑO_INICIO = 2026;
 const sinCambios = () => () => {};
 const añoActual = () => new Date().getFullYear();
@@ -12,5 +15,5 @@ const añoCompilacion = () => Number(process.env.ANO_COMPILACION) || añoActual(
 export function Copyright() {
   const año = useSyncExternalStore(sinCambios, añoActual, añoCompilacion);
   const años = año > AÑO_INICIO ? `${AÑO_INICIO}-${año}` : `${AÑO_INICIO}`;
-  return <>&copy; JR {años}. Todos los derechos reservados.</>;
+  return <>&copy; {años} JR · JR&apos;s SolarCalc v{pkg.version}</>;
 }
