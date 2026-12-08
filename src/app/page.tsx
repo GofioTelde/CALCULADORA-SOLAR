@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { VisitCounter } from "@/components/VisitCounter";
+import { Copyright } from "@/components/Copyright";
 import MagneticCalculatorComponent from "@/components/magnetic/MagneticCalculator";
 import Phase2Wizard from "@/components/Phase2Wizard";
 import Phase3Dimensioning from "@/components/Phase3Dimensioning";
@@ -539,11 +540,11 @@ function AppContent() {
         {/* ---------------------------------------------------------------- */}
         <footer className="mt-8 text-center print:hidden">
           <p className="text-gray-500 dark:text-gray-400 text-xs">
-            ⚡ JR's SolarCalc v1.0 · Dimensionado profesional de instalaciones
+            ⚡ JR's SolarCalc v1.0.1 · Dimensionado profesional de instalaciones
             solares
           </p>
           <p className="text-gray-400 dark:text-gray-500 text-xs mt-1">
-            &copy; JR 2026. Todos los derechos reservados.
+            <Copyright />
           </p>
         </footer>
       </div>
